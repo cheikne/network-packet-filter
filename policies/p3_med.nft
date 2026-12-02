@@ -4,21 +4,23 @@ flush ruleset
 
 table inet filter {
     chain forward {
+        # Drop by default
         type filter hook forward priority 0; policy drop;
 
-        # Share one per-source token bucket across p1's allowed services.
-        iifname "eth1" ip daddr 10.0.2.10 ct state new \
-            (tcp dport { 22, 53, 443 } or udp dport 53) \
-            meter new_connections { ip saddr limit rate over 20/second burst 20 packets } drop
+        # Reject invalid packets and allow replies for permitted connections
+        ct state invalid drop
+        ct state established, related accept
 
-        # Allow legitimate client DNS
-        ip saddr 10.0.1.10 ip daddr 10.0.2.10 udp dport 53 accept
-        ip saddr 10.0.1.10 ip daddr 10.0.2.10 tcp dport 53 accept
+        # Reject new TCP service traffic that is not a SYN
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new tcp dport { 22, 53, 80, 443 } tcp flags & (fin|syn|rst|ack) != syn drop
 
-        # Allow legitimate client HTTPS
-        ip saddr 10.0.1.10 ip daddr 10.0.2.10 tcp dport 443 accept
+        # Share one per-source rate limit across TCP services and UDP DNS
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new meta l4proto . th dport { tcp . 22, tcp . 53, tcp . 80, tcp . 443, udp . 53 } meter new_connections { ip saddr limit rate over 20/second burst 20 packets } drop
 
-        # Allow SSH
-        ip saddr 10.0.1.10 ip daddr 10.0.2.10 tcp dport 22 accept
+        # Allow new TCP connections to HTTP, HTTPS, DNS, and SSH
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new tcp flags & (fin|syn|rst|ack) == syn tcp dport { 22, 53, 80, 443 } accept
+
+        # Allow new DNS queries over UDP
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new udp dport 53 accept
     }
 }
