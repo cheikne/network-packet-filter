@@ -13,7 +13,7 @@ configurations:
   p3_low: p3_low
   p3_med: p3_med
   p3_high: p3_high
-  p4: p4
+  p4: p4_combined
 
 # Scenario name -> traffic commands. All commands of a scenario start at the
 # same time. Each command has:
