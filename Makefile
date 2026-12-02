@@ -47,8 +47,9 @@ logs:
 test:
 	./infra/tests/connectivity.sh
 	./infra/tests/tools.sh
-	# Cannot directly run p1_tests.sh; needs a bash command
+	# Policy tests are run with bash (they are not executable)
 	bash ./infra/tests/p1_tests.sh
+	bash ./infra/tests/p2_tests.sh
 
 shell:
 	docker exec -it $(strip $(N)) bash
