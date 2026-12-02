@@ -37,6 +37,8 @@ if ! docker exec fw nft -c -f /project/policies/p4_combined.nft; then
   exit 1
 fi
 "$ROOT/automation/apply_policy.sh" p4_combined
+# Always go back to the Baseline (no rules) when the test ends, even on failure
+trap '"$ROOT/automation/apply_policy.sh" baseline >/dev/null' EXIT
 
 for c in legit susp; do
   echo "== P4: $c allowed services"

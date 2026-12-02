@@ -31,6 +31,9 @@ for node in fw server legit susp; do
   fi
 done
 
+# Always go back to the Baseline (no rules) when the test ends, even on failure
+trap '"$ROOT/automation/apply_policy.sh" baseline >/dev/null' EXIT
+
 for policy in p3_low p3_med p3_high; do
   echo "== Check and load $policy"
   if ! docker exec fw nft -c -f "/project/policies/$policy.nft"; then

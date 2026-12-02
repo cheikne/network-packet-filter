@@ -44,7 +44,7 @@ All traffic between the clients and the server goes through `fw`. The lab networ
 | Policy loader (`apply_policy.sh`) | Done |
 | Experiment runner | Minimal: metadata + client logs. Captures, counters, CPU, server logs coming later |
 | Makefile and setup guide | Done |
-| Policy tests (P1, P2) in `make test` | Done (fw goes back to Baseline after each test) |
+| Policy tests (P1, P2, P3, P4) in `make test` | Done (fw goes back to Baseline after each test) |
 | End-to-end smoke test (Baseline, scenario A) | Done |
 
 ## Rules between roles
