@@ -47,6 +47,7 @@ logs:
 test:
 	./infra/tests/connectivity.sh
 	./infra/tests/tools.sh
+	bash ./infra/tests/p3_tests.sh
 
 shell:
 	docker exec -it $(strip $(N)) bash
