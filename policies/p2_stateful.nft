@@ -13,13 +13,13 @@ table inet filter {
         # Accept established replies
         ct state established, related accept
 
-        # Allow connections from legit IP
-        iifname "eth1" oifname "eth2" ip saddr 10.0.1.10 ip daddr 10.0.2.10 ct state new tcp dport {22, 443} accept
+        # Allow new TCP connections to the required services from any client
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new tcp flags & (fin|syn|rst|ack) == syn tcp dport { 22, 53, 80, 443 } accept
 
-        # Allow legit DNS
-        iifname "eth1" oifname "eth2" ip saddr 10.0.1.10 ip daddr 10.0.2.10 udp dport 53 accept
-    
-        # Drop tcp flags consisting only of SYN if all other rules don't apply
+        # Allow new DNS queries over UDP from any client
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new udp dport 53 accept
+
+        # Drop SYN packets for other services
         iifname "eth1" oifname "eth2" tcp flags & (fin|syn|rst|ack) == syn drop
     }
 }
