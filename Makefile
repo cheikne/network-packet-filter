@@ -51,6 +51,7 @@ test:
 	bash ./infra/tests/p1_tests.sh
 	bash ./infra/tests/p2_tests.sh
 	bash ./infra/tests/p3_tests.sh
+	bash ./infra/tests/p4_tests.sh
 
 shell:
 	docker exec -it $(strip $(N)) bash

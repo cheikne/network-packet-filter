@@ -8,24 +8,23 @@ table inet filter {
         # Drop by default
         type filter hook forward priority 0; policy drop;
 
-        # Drop invalid packets
+        # Drop invalid packets and accept established replies
         ct state invalid drop
-
-        # Accept established replies
         ct state established, related accept
 
-        # Limit new connections from legit IP
-        iifname "eth1" oifname "eth2" ip saddr 10.0.1.10 ip daddr 10.0.2.10 ct state new \
-            (tcp dport {22, 443} or udp dport 53) \
-            meter new_connections { ip saddr limit rate over 20/second burst 20 packets } drop
+        # Reject new TCP service traffic that is not a SYN
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new tcp dport { 22, 53, 80, 443 } tcp flags & (fin|syn|rst|ack) != syn drop
 
-        # Allow connections from legit IP
-        iifname "eth1" oifname "eth2" ip saddr 10.0.1.10 ip daddr 10.0.2.10 ct state new tcp dport {22, 443} accept
+        # Share one per-source rate limit across TCP services and UDP DNS
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new meta l4proto . th dport { tcp . 22, tcp . 53, tcp . 80, tcp . 443, udp . 53 } meter new_connections { ip saddr limit rate over 20/second burst 20 packets } drop
 
-        # Allow legit DNS
-        iifname "eth1" oifname "eth2" ip saddr 10.0.1.10 ip daddr 10.0.2.10 udp dport 53 accept
-    
-        # Drop tcp flags consisting only of SYN if all other rules don't apply
+        # Allow new TCP connections to HTTP, HTTPS, DNS, and SSH
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new tcp flags & (fin|syn|rst|ack) == syn tcp dport { 22, 53, 80, 443 } accept
+
+        # Allow new DNS queries over UDP
+        iifname "eth1" oifname "eth2" ip saddr 10.0.1.0/24 ip daddr 10.0.2.10 ct state new udp dport 53 accept
+
+        # Drop SYN packets for other services
         iifname "eth1" oifname "eth2" tcp flags & (fin|syn|rst|ack) == syn drop
     }
 }
