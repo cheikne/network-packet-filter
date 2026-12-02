@@ -37,6 +37,8 @@ if ! docker exec fw nft -c -f /project/policies/p1_basic.nft; then
   exit 1
 fi
 "$ROOT/automation/apply_policy.sh" p1_basic
+# Always go back to the Baseline (no rules) when the test ends, even on failure
+trap '"$ROOT/automation/apply_policy.sh" baseline >/dev/null' EXIT
 
 echo "== P1: legitimate client allowed services"
 check "legit: DNS over UDP" \

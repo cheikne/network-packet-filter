@@ -37,6 +37,8 @@ if ! docker exec fw nft -c -f /project/policies/p2_stateful.nft; then
   exit 1
 fi
 "$ROOT/automation/apply_policy.sh" p2_stateful
+# Always go back to the Baseline (no rules) when the test ends, even on failure
+trap '"$ROOT/automation/apply_policy.sh" baseline >/dev/null' EXIT
 
 echo "== P2: legitimate client allowed services and stateful replies"
 check "legit: DNS over UDP (including reply)" \
