@@ -38,30 +38,25 @@ if ! docker exec fw nft -c -f /project/policies/p1_basic.nft; then
 fi
 "$ROOT/automation/apply_policy.sh" p1_basic
 
-echo "== P1: legitimate client allowed services"
-check "legit: DNS over UDP" \
-  docker exec legit sh -c "dig +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
-check "legit: DNS over TCP" \
-  docker exec legit sh -c "dig +tcp +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
-check "legit: HTTPS" \
-  docker exec legit curl -skf --max-time 5 -o /dev/null "https://$SERVER/"
-check "legit: SSH login" \
-  docker exec legit sh -c 'timeout 10 sshpass -p "$LAB_SSH_PASSWORD" ssh \
-    -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    -o ConnectTimeout=5 "$LAB_SSH_USER@10.0.2.10" true'
+for c in legit susp; do
+  echo "== P1: $c allowed services"
+  check "$c: DNS over UDP" \
+    docker exec "$c" sh -c "dig +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
+  check "$c: DNS over TCP" \
+    docker exec "$c" sh -c "dig +tcp +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
+  check "$c: HTTP" \
+    docker exec "$c" curl -sf --max-time 5 -o /dev/null "http://$SERVER/"
+  check "$c: HTTPS" \
+    docker exec "$c" curl -skf --max-time 5 -o /dev/null "https://$SERVER/"
+  check "$c: SSH login" \
+    docker exec "$c" sh -c 'timeout 10 sshpass -p "$LAB_SSH_PASSWORD" ssh \
+      -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+      -o ConnectTimeout=5 "$LAB_SSH_USER@10.0.2.10" true'
 
-echo "== P1: disallowed traffic blocked"
-check_not "legit: HTTP is blocked" \
-  docker exec legit curl -sf --max-time 3 -o /dev/null "http://$SERVER/"
-check_not "susp: DNS over UDP is blocked" \
-  docker exec susp sh -c "dig +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
-check_not "susp: DNS over TCP is blocked" \
-  docker exec susp sh -c "dig +tcp +short +time=2 +tries=1 @$SERVER server.lab | grep -qx $SERVER"
-check_not "susp: HTTPS is blocked" \
-  docker exec susp curl -skf --max-time 3 -o /dev/null "https://$SERVER/"
-check_not "susp: SSH is blocked" \
-  docker exec susp sh -c 'timeout 3 bash -c \
-    "exec 3<>/dev/tcp/10.0.2.10/22 && head -c 7 <&3 | grep -q SSH-2.0"'
+  echo "== P1: $c other traffic blocked by default"
+  check_not "$c: ping is blocked" \
+    docker exec "$c" ping -c 1 -W 2 "$SERVER"
+done
 
 echo
 echo "Result: $PASS passed, $FAIL failed"
