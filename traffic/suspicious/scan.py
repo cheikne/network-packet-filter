@@ -33,33 +33,43 @@ records = []
 end = time.monotonic() + args.duration
 
 while time.monotonic() < end:
+    # Give each scan only the time left, so the script stops at --duration.
+    # When the firewall drops the probes, nmap gets slow: --host-timeout stops it.
+    remaining = max(1, int(end - time.monotonic()))
     command = [
         "nmap",
         flags[args.type],
         "-Pn",
         "-n",
+        "-T4",
         "-p", "1-1024",
         "--max-retries", "0",
+        "--host-timeout", f"{remaining}s",
         args.target,
     ]
 
     start = time.monotonic()
 
-    result = subprocess.run(
-        command,
-        capture_output=True,
-        text=True,
-        timeout=max(10, args.duration + 10),
-    )
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=remaining + 5,
+        )
+        returncode, stdout, stderr = result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired:
+        # Still keep a record of this scan instead of crashing
+        returncode, stdout, stderr = "timeout", "", ""
 
     records.append({
         "label": "suspicious",
         "attack_type": f"{args.type}_scan",
         "target": args.target,
-        "returncode": result.returncode,
+        "returncode": returncode,
         "duration_s": round(time.monotonic() - start, 3),
-        "stdout": result.stdout,
-        "stderr": result.stderr,
+        "stdout": stdout,
+        "stderr": stderr,
     })
 
 save_result(args.output, f"{args.type}scan", records)
