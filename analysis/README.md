@@ -1,97 +1,203 @@
 
 # Role 4 — Experiment Results Analysis
 
-## Overview
 
-This module processes traffic generation logs from the network packet filtering experiments.
+# Experiment Analysis Pipeline
 
-It supports:
-- Parsing experiment metadata and JSON traffic logs
-- Calculating traffic success rates
-- Calculating average latency and throughput
-- Aggregating results across experiment repetitions
-- Generating comparison charts
+This directory contains the analysis and visualization
+pipeline for evaluating Linux packet filtering policies
+in a controlled network environment.
 
-## Directory Structure
+## Installation
 
-- `analysis/analyze_results.py` — Parses raw experiment logs
-- `analysis/aggregate_results.py` — Aggregates results across runs
-- `analysis/generate_plots.py` — Generates baseline comparison charts
-- `results/raw/` — Raw experiment data
-- `results/processed/` — CSV summaries
-- `results/figures/` — Generated charts
-
-## Requirements
-
-Python 3 and matplotlib.
-
-Install dependencies:
+Run the following commands from the repository root:
 
 ```bash
-python3 -m pip install matplotlib
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r analysis/requirements.txt
 ```
 
 ## Usage
 
-Run the scripts from the repository root:
+Run the complete analysis pipeline:
 
 ```bash
-python3 analysis/analyze_results.py
-python3 analysis/aggregate_results.py
-python3 analysis/generate_plots.py
+python analysis/run_analysis.py
 ```
 
-## Output
+Generate figures only for 60-second experiments:
 
-### summary.csv
+```bash
+python analysis/run_analysis.py --duration 60
+```
 
-Contains per-run metrics:
-- Configuration
-- Scenario
-- Repetition
-- Traffic type
-- Total events
-- Success rate
-- Average latency
-- Average throughput
+The pipeline processes existing experiment results.
+It does not start containers or execute new experiments.
 
-### aggregated.csv
+## Analysis Scripts
 
-Contains aggregated metrics:
-- Number of runs
-- Mean success rate
-- Standard deviation of success rate
-- Mean latency and standard deviation
-- Mean throughput and standard deviation
+| Script | Purpose |
+|---|---|
+| analyze_results.py | Analyze client traffic logs |
+| analyze_packets.py | Compare M1 and M2 packet captures |
+| analyze_cpu.py | Calculate system-wide CPU utilization |
+| analyze_counters.py | Extract nftables rule counters |
+| aggregate_results.py | Aggregate metrics across runs |
+| generate_plots.py | Generate policy comparison figures |
+| run_analysis.py | Execute the complete pipeline |
 
-### Figures
+## Supported Configurations
 
-- `success_rate.png` — Baseline legitimate traffic success rate
-- `latency.png` — Baseline average latency
+- baseline
+- p1
+- p2
+- p3_low
+- p3_med
+- p3_high
+- p4
 
-## Metric Interpretation
+The pipeline supports legitimate-only, suspicious-only,
+and mixed traffic scenarios.
 
-Success rate measures successful traffic operations, not firewall detection accuracy.
+## Input Data
 
-For Nmap-based scans, exit code 0 indicates successful command execution, not successful firewall bypass.
+Experiment results are loaded from:
 
-SSH traffic currently tests connection/banner availability rather than authenticated sessions.
+    results/raw/<run_id>/
 
-Firewall blocking rates, false positives, and false negatives require additional packet-level or firewall decision data.
+Supported input files include:
 
-## Testing
+- metadata.json
+- clients/**/*.json
+- m1.pcap
+- m2.pcap
+- cpu.csv
+- nft_counters.json
 
-The initial smoke-test dataset contains:
-- Scenario A: Legitimate traffic
-- Scenario B: Six suspicious traffic scenarios
-- Scenario C: Mixed traffic
+Older experiments without packet captures, CPU samples,
+or firewall data are skipped by the corresponding scripts.
 
-All eight scenarios completed successfully on the baseline configuration using 10-second runs with one repetition.
+## Output Data
 
-Full policy comparisons and 60-second experiments with 10 repetitions remain pending.
+Processed CSV files are saved in results/processed/.
 
-## Reproducibility
+| File | Description |
+|---|---|
+| summary.csv | Per-run traffic metrics |
+| packet_metrics.csv | Per-run packet filtering metrics |
+| cpu_metrics.csv | Per-run CPU metrics |
+| firewall_metrics.csv | Per-rule counter snapshots |
+| aggregated.csv | Aggregated traffic metrics |
+| packet_aggregated.csv | Aggregated packet metrics |
+| cpu_aggregated.csv | Aggregated CPU metrics |
+| firewall_aggregated.csv | Aggregated firewall counters |
 
-Run the analysis scripts again after collecting new experiment data. Generated CSV files and figures are derived from the JSON logs.
+Figures are organized by experiment duration and scenario:
 
-Standard deviation is left blank when fewer than two valid observations are available.
+    results/figures/<duration>s/<scenario>/
+
+## Metrics
+
+### Traffic Performance
+
+- Total, successful, and failed events
+- Success and failure rates
+- Events per second
+- Mean, median, and P95 latency
+- Successful-request latency
+- Download throughput
+
+### Packet Filtering
+
+Client-to-server packets are classified by source IP
+and matched between M1 and M2 using packet header
+fingerprints and multiset matching.
+
+Forwarding rate is calculated as:
+
+    matched packets / incoming packets * 100
+
+Estimated blocking rate is calculated as:
+
+    unmatched incoming packets / incoming packets * 100
+
+Capture quality indicators are recorded alongside
+packet filtering metrics.
+
+### CPU Utilization
+
+CPU utilization is calculated from differences between
+consecutive cumulative CPU counter samples.
+
+    CPU utilization = (total delta - idle delta)
+                      / total delta * 100
+
+Idle delta includes idle and iowait.
+
+The sampler reads /proc/stat, so CPU measurements
+represent system-wide utilization rather than isolated
+firewall container utilization.
+
+### Firewall Counters
+
+The pipeline extracts available inline nftables rule
+counters, including packet counts, byte counts,
+rule handles, and rule verdicts.
+
+Missing counters are recorded as unavailable rather
+than zero.
+
+## Aggregation
+
+Results are grouped by configuration, scenario,
+experiment duration, and applicable traffic or rule
+categories.
+
+The pipeline reports:
+
+- Arithmetic mean across valid measurements
+- Sample standard deviation
+- Valid measurement count
+- Unique run count
+
+Standard deviation is unavailable when fewer than
+two valid measurements exist.
+
+Experiments with different durations are not combined.
+
+## Validation
+
+The pipeline was smoke-tested using baseline and P4
+configurations under mixed traffic (Scenario C).
+
+The analysis scripts successfully generated traffic,
+packet, CPU, and firewall datasets, together with
+aggregated CSV files and policy comparison figures.
+
+These smoke tests validate pipeline functionality,
+not final firewall effectiveness.
+
+## Limitations
+
+- Packet matching uses header fingerprints rather
+  than complete payloads and timestamps.
+- Estimated blocking rates are not exact firewall
+  drop counts.
+- Legitimate packet blocking is not equivalent to
+  application-level failure.
+- Suspicious SSH success represents TCP connection
+  success, not successful authentication.
+- Nmap exit codes do not indicate attack success.
+- CPU measurements include other workloads sharing
+  the Linux kernel.
+- Firewall counters require explicit counter statements.
+- Counter resets must be verified before treating
+  snapshots as per-run counts.
+- Default-policy drops are not automatically counted.
+- Mean per-run P95 is not a pooled P95 percentile.
+- Missing measurements are not treated as zero.
+- Separate experiment batches with identical durations
+  should be managed independently.
+- Final policy comparisons require repeated experiments
+  under consistent conditions.
