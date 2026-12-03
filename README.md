@@ -42,7 +42,7 @@ All traffic between the clients and the server goes through `fw`. The lab networ
 | Firewall routing, server services, connectivity test | Done |
 | Client tools (legit, susp) | Done |
 | Policy loader (`apply_policy.sh`) | Done |
-| Experiment runner | Minimal: metadata + client logs. Captures, counters, CPU, server logs coming later |
+| Experiment runner | Done: captures M1/M2, nft counters, CPU, client and server logs, loop over all configurations |
 | Makefile and setup guide | Done |
 | Policy tests (P1, P2, P3, P4) in `make test` | Done (fw goes back to Baseline after each test) |
 | End-to-end smoke test (Baseline, scenario A) | Done |
@@ -54,7 +54,14 @@ Follow these so everyone's parts fit together. Inside your own folder, do what y
 - **Network:** use the names and IPs from the table above. On `fw`, `eth1` is the client side and `eth2` is the server side. The repository is mounted at `/project` in every container.
 - **Policies (Role 3):** one file per policy, `policies/<name>.nft`. It starts with `flush ruleset` and puts rate thresholds as variables at the top. It is loaded with `automation/apply_policy.sh <name>`. Do not hard-code the `legit` or `susp` addresses.
 - **Traffic scripts (Role 2):** runnable from the command line with `--target`, `--duration`, and `--output <dir>` (plus `--rate` when relevant). Each script writes its log into the output folder.
-- **Results (Role 1 → Role 4):** each run creates `results/raw/<run_id>/` with `metadata.json`, the captures from `fw` (`m1.pcap` client side, `m2.pcap` server side), firewall counters, client logs, and server logs. Run ID format: `<date>-<time>_<config>_<scenario>_r<NN>`.
+- **Results (Role 1 → Role 4):** each run creates `results/raw/<run_id>/`. Run ID format: `<date>-<time>_<config>_<scenario>_r<NN>`. Inside:
+  - `metadata.json`: configuration, policy, scenario, repetition, start and end time, traffic commands and exit codes, capture stats, file list
+  - `m1.pcap` / `m2.pcap`: captures on `fw` eth1 (all traffic reaching the firewall) and eth2 (traffic that passed). Headers only (first 96 bytes of each packet). A packet is blocked if it is in M1 but not in M2.
+  - `m1_tcpdump.log` / `m2_tcpdump.log`: tcpdump messages, with the number of packets the capture itself lost
+  - `nft_counters.json`: the `fw` ruleset with its counters at the end of the run (`nft -j list ruleset`). Rules only have counters if the policy uses the `counter` keyword.
+  - `cpu.csv`: system-wide CPU counters from `/proc/stat` every second (clock ticks; use the difference between lines). `softirq` is the firewall's packet processing.
+  - `clients/<node>/`: logs from the traffic scripts
+  - `server_logs/`: nginx, dnsmasq, and sshd logs from this run only
 - **Official measurements** are done on one machine only, so performance numbers can be compared.
 
 ## Getting started
@@ -120,7 +127,7 @@ Server logs (nginx, dnsmasq, sshd) are in `/var/log/lab/` on `server`.
 
 ## Policies and experiments
 
-With the lab started, `make policy P=<name>` loads a policy and `make run C=<config> S=<scenario> R=<reps>` runs an experiment. They call `automation/apply_policy.sh` and `automation/run_experiment.py`, which you can also run directly.
+With the lab started, `make policy P=<name>` loads a policy and `make run C=<config> S=<scenario> R=<reps>` runs an experiment. They call `automation/apply_policy.sh` and `automation/run_experiment.py`, which you can also run directly. `C=all` and `S=all` run every configuration and every scenario (the official runs: `make run C=all S=all R=10`). Before each run the runner loads the policy, clears connection tracking on `fw`, and empties the server logs. After the last run, `fw` goes back to Baseline.
 
 Each run creates `results/raw/<run_id>/` with `metadata.json` and `clients/<node>/` logs. Configurations, scenarios, repetitions, and duration are in `automation/config/experiments.yaml`. Role 2 adds the traffic commands there; Role 3 checks the policy names.
 

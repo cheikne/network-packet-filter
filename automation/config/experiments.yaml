@@ -2,6 +2,7 @@
 
 duration: 60       # seconds per run
 repetitions: 10    # runs per configuration and scenario
+cooldown: 5        # seconds to wait between two runs
 
 # Configuration name -> policy name.
 # The policy is the file policies/<policy>.nft (Role 3), loaded with
