@@ -46,6 +46,7 @@ All traffic between the clients and the server goes through `fw`. The lab networ
 | Makefile and setup guide | Done |
 | Policy tests (P1, P2, P3, P4) in `make test` | Done (fw goes back to Baseline after each test) |
 | End-to-end smoke test (Baseline, scenario A) | Done |
+| Live demo for the presentation (`make demo`) | Done |
 
 ## Rules between roles
 
@@ -101,8 +102,17 @@ make test      # every line must say PASS
 | `make test` | check connectivity and tools |
 | `make policy P=p1_basic` | load `policies/p1_basic.nft` into `fw` (`P=baseline`: no rules) |
 | `make run C=baseline S=A R=1` | run an experiment (add `D=10` for a 10-second run) |
+| `make demo` | live demo for the presentation (see below) |
 
 Type `make` to see this list in the terminal.
+
+### Live demo
+
+`make demo` runs the same traffic twice, first with Baseline, then with P4, and ends with a scoreboard.
+Traffic: a Xmas scan and a SYN flood from `susp`, with HTTP requests from `legit` during the flood.
+"Blocked" is counted with nftables counters on `fw` (`automation/demo_meter.nft`): packets in on eth1 (M1) and out on eth2 (M2).
+Press Enter to go to the next part. `./automation/demo.sh --auto` runs it without pauses (to rehearse).
+Before presenting: `make up` and one rehearsal run, then a large terminal font. At the end, `fw` goes back to Baseline.
 
 ### 4. If something goes wrong
 

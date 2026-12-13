@@ -1,0 +1,28 @@
+# Counters for the live demo (automation/demo.sh). Count only, never drop.
+# Loaded on fw after the policy, in its own table, so it does not change
+# what the policy accepts or drops.
+#   m1_* : packets from susp arriving on eth1 (before any filtering) = M1
+#   m2_* : packets from susp leaving on eth2 toward the server       = M2
+# The susp address is used here only to count (ground truth), never to filter.
+
+table inet demo {
+    counter m1_scan {}
+    counter m2_scan {}
+    counter m1_syn {}
+    counter m2_syn {}
+    counter replies {}
+
+    chain pre {
+        type filter hook prerouting priority -300; policy accept;
+        iifname "eth1" ip saddr 10.0.1.20 tcp flags & (fin|psh|urg) == fin|psh|urg counter name m1_scan
+        iifname "eth1" ip saddr 10.0.1.20 tcp flags & (fin|syn|rst|ack) == syn counter name m1_syn
+    }
+
+    chain post {
+        type filter hook postrouting priority 300; policy accept;
+        oifname "eth2" ip saddr 10.0.1.20 tcp flags & (fin|psh|urg) == fin|psh|urg counter name m2_scan
+        oifname "eth2" ip saddr 10.0.1.20 tcp flags & (fin|syn|rst|ack) == syn counter name m2_syn
+        # Answers from the server that reach the attacker (RST to scan probes)
+        oifname "eth1" ip daddr 10.0.1.20 tcp flags & rst == rst counter name replies
+    }
+}

@@ -11,7 +11,7 @@ S ?= A          # scenario for "make run"
 R ?= 1          # repetitions for "make run"
 D ?=            # duration in seconds for "make run" (empty = from experiments.yaml)
 
-.PHONY: help setup up down status logs test shell policy run
+.PHONY: help setup up down status logs test shell policy run demo
 
 help:
 	@echo "make setup                     first-time setup and checks"
@@ -23,6 +23,7 @@ help:
 	@echo "make shell N=fw                open a shell on a node (fw, server, legit, susp)"
 	@echo "make policy P=p1_basic         load policies/<P>.nft into fw (baseline = no rules)"
 	@echo "make run C=baseline S=A R=1    run an experiment (add D=10 for a short run)"
+	@echo "make demo                      live demo: Baseline vs P4 (about 1 min)"
 
 setup:
 	@test -f infra/.env || { cp infra/.env.example infra/.env; echo "Created infra/.env"; }
@@ -62,3 +63,6 @@ policy:
 run:
 	python3 automation/run_experiment.py --config $(strip $(C)) --scenario $(strip $(S)) \
 	  --reps $(strip $(R)) $(if $(strip $(D)),--duration $(strip $(D)))
+
+demo:
+	./automation/demo.sh
